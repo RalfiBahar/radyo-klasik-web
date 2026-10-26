@@ -33,10 +33,12 @@ export const NowPlayingProvider: React.FC<{ children: React.ReactNode }> = ({
     const fetchNowPlaying = async () => {
       try {
         const response = await fetch(
-          "https://www.radiojar.com/api/stations/bw66d94ksg8uv/now_playing/"
+          `${process.env.NEXT_PUBLIC_API_URL}/playout/nowplaying`
         );
         const data = await response.json();
-        setNowPlaying(data);
+        // The self-hosted API returns all-null fields during off-air silence;
+        // treat that as "nothing playing" so the station tagline shows.
+        setNowPlaying(data && data.title ? data : null);
       } catch (error) {
         console.error("Error fetching now playing info:", error);
       }

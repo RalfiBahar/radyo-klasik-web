@@ -16,7 +16,8 @@ interface PlayerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 const Player: React.FC<PlayerProps> = ({
   width = 100,
   height = 100,
-  audioUrl = "https://stream.radiojar.com/bw66d94ksg8uv",
+  audioUrl = process.env.NEXT_PUBLIC_STREAM_URL ||
+    "https://stream.radyoklasik.online/stream",
   isRecording = false,
   className = "",
   ...props
