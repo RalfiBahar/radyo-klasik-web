@@ -46,7 +46,7 @@ const HomeMobile: React.FC = () => {
 
         <Album
           src={nowPlaying?.thumb}
-          alt="Morning Delight"
+          alt={nowPlaying?.title || "Radyo Klasik"}
           width={width * 0.6}
           height={width * 0.6}
         />

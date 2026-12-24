@@ -22,8 +22,7 @@ interface RecordingItemProps {
 }
 
 const RecordingItem: React.FC<RecordingItemProps> = ({ recording }) => {
-  const blurhash = "UbOC4{~VIBNG?uj[WBoerYMyt6azOqo0WBWV";
-  const ARTWORK_URI = `${process.env.NEXT_PUBLIC_API_URL}/${recording.artwork}`;
+  const ARTWORK_URI = recording.artwork ? `${process.env.NEXT_PUBLIC_API_URL}/${recording.artwork}` : "/album.png";
 
   return (
     <Link href={`/recordings/${recording.id}`} passHref>
@@ -32,11 +31,9 @@ const RecordingItem: React.FC<RecordingItemProps> = ({ recording }) => {
           <Image
             src={ARTWORK_URI}
             alt={recording.title}
-            layout="fill"
-            objectFit="cover"
-            className="rounded"
-            placeholder="blur"
-            blurDataURL={`data:image/svg+xml;base64,${blurhash}`}
+            fill
+            sizes="48px"
+            className="rounded object-cover"
           />
         </div>
         <div className="flex flex-col justify-center text-left">

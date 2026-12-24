@@ -1,18 +1,16 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Album,
   Announcements,
   ChatModal,
   Clock,
   Header,
-  Modal,
   NowPlaying,
   Player,
-  PastProgramsModal,
 } from "../components";
 import { useNowPlayingContext } from "../context/NowPlayingContext";
-import { useEffect } from "react";
 
 export default function Home() {
   const { isPlaying, nowPlaying } = useNowPlayingContext();
@@ -29,66 +27,46 @@ export default function Home() {
       {/* Header */}
       <Header />
       {/* Main Content */}
-      <main className="flex-grow flex flex-col md:flex-row items-center px-60 py-8">
-        {/* Announcements Section */}
-        <div className="flex flex-col">
+      <main className="flex-grow grid grid-cols-[1fr_1fr_auto] items-center gap-8 px-[8vw] py-8">
+        <div className="flex flex-col min-w-0">
           <Announcements />
-
-          {/* Live Broadcast Information */}
-          <div className="border-2 border-black p-4 mt-6 inline-block w-32 md:w-40 lg:w-48">
-            <h3 className="text-base md:text-lg lg:text-2xl font-bold">
-              {/* CANLI YAYIN */}
-              LIVE NOW
-            </h3>
-          </div>
-          <p className="mt-2 text-3xl md:text-4xl lg:text-5xl font-bold">
-            MORNING <br /> DELIGHT
+          <h2 className="border-2 border-black px-5 py-2 w-fit text-lg font-bold">
+            ON AIR
+          </h2>
+          <p className="mt-5 text-3xl lg:text-5xl font-bold break-words">
+            {nowPlaying?.title || "Radyo Klasik"}
           </p>
-          <p className="mt-1 text-base md:text-lg">
-            {/* HER PAZAR SABAHI */}
-            EVERY SUNDAY MORNING <br /> 10:00-12:00
+          <p className="mt-3 text-lg lg:text-xl break-words">
+            {nowPlaying?.artist || "Classical music for everyone"}
           </p>
+          {nowPlaying?.album && <p className="mt-1 break-words">{nowPlaying.album}</p>}
         </div>
-
-        {/* Image Section */}
-        <Album
-          src={nowPlaying?.thumb}
-          alt="Morning Delight"
-          className="m-20 mt-8 md:mt-0"
-        />
-
-        <div className="absolute right-52 bottom-40">
-          <Clock />
-        </div>
-        <div className="absolute right-64 top-32">
+        <Album src={nowPlaying?.thumb} alt={nowPlaying?.title || "Radyo Klasik"} />
+        <div className="flex flex-col items-center gap-8">
           <ChatModal />
-          {/*<PastProgramsModal />*/}
+          <Link href="/recordings" className="flex flex-col items-center gap-1">
+            <Image src="/archive.svg" alt="" width={46} height={46} />
+            Archive
+          </Link>
+          <Clock />
         </div>
       </main>
 
       {/* Now Playing Section */}
-      <footer className="bg-white py-4 px-52 flex justify-between items-center">
+      <footer className="bg-white py-4 px-[8vw] flex justify-between items-center">
         <div className="flex items-center">
           <Player className="mx-4" />
           <NowPlaying />
         </div>
 
         <div>
-          {isPlaying ? (
-            <img
-              src={"/soundwave.gif"}
-              alt="Volume Icon"
-              width={60}
-              height={60}
-            />
-          ) : (
-            <img
-              src={"/soundwave.png"}
-              alt="Volume Icon"
-              width={60}
-              height={60}
-            />
-          )}
+          <Image
+            src={isPlaying ? "/soundwave.gif" : "/soundwave.png"}
+            alt={isPlaying ? "Playing" : "Stopped"}
+            unoptimized
+            width={60}
+            height={60}
+          />
         </div>
       </footer>
     </div>

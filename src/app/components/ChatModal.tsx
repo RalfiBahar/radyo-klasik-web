@@ -24,14 +24,14 @@ const ChatModal: React.FC<ChatModalProps> = ({ onFooter = false }) => {
     if (username) {
       setIsNameSet(true);
     }
-    fetchMessages();
   }, []);
 
   useEffect(() => {
-    if (isNameSet) {
-      fetchMessages();
-    }
-  }, [isNameSet]);
+    if (!isOpen || !isNameSet) return;
+    fetchMessages();
+    const timer = setInterval(fetchMessages, 5000);
+    return () => clearInterval(timer);
+  }, [isOpen, isNameSet, fetchMessages]);
 
   const handleNameSubmit = () => {
     // Trim the inputs to remove leading/trailing whitespace
@@ -59,7 +59,6 @@ const ChatModal: React.FC<ChatModalProps> = ({ onFooter = false }) => {
 
   const toggleModal = () => {
     setIsOpen(!isOpen);
-    fetchMessages();
   };
 
   const scrollToBottom = () => {
@@ -77,16 +76,17 @@ const ChatModal: React.FC<ChatModalProps> = ({ onFooter = false }) => {
   return (
     <>
       {!onFooter ? (
-        <div onClick={toggleModal} className="cursor-pointer mx-3">
+        <button onClick={toggleModal} aria-label="Chat" className="flex flex-col items-center gap-1">
           <Image src="/chat.svg" alt="Chat Icon" width={50} height={50} />
-        </div>
+          Chat
+        </button>
       ) : (
         <button
           onClick={toggleModal}
-          className={`p-8 flex justify-center items-center flex-col transition-transform duration-200 hover:opacity-70`}
+          className={`p-2 flex justify-center items-center flex-col transition-transform duration-200 hover:opacity-70`}
         >
-          <Image src="/chat.svg" alt="Chat Icon" width={50} height={50} />
-          <p>Chat</p>
+          <Image src="/chat.svg" alt="" width={44} height={44} />
+          <span>Chat</span>
         </button>
       )}
 

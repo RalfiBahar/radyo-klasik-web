@@ -10,7 +10,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 const questrial = Questrial({ subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Radyo Klasik",
+  title: process.env.NEXT_PUBLIC_REHEARSAL === "true" ? "Rehearsal · Radyo Klasik" : "Radyo Klasik",
   description: "Herkes için klasik müzik!",
 };
 
@@ -52,11 +52,19 @@ export default function RootLayout({
             />
             <meta name="twitter:image" content="/radyo-klasik-banner.png" />
           </Head>
-          <body className={questrial.className} style={{ overflow: "hidden" }}>
+          <body className={questrial.className} data-rehearsal={process.env.NEXT_PUBLIC_REHEARSAL}>
+            {process.env.NEXT_PUBLIC_REHEARSAL === "true" ? (
+              <div className="h-6 bg-amber-300 text-center text-xs font-bold leading-6 tracking-widest text-black">
+                PRIVATE REHEARSAL
+              </div>
+            ) : (
+              <>
+                <Analytics />
+                <GoogleAnalytics gaId="G-STXF4TF3YF" />
+              </>
+            )}
             {children}
-            <Analytics />
           </body>
-          <GoogleAnalytics gaId="G-STXF4TF3YF" />
         </html>
       </NowPlayingProvider>
     </RecordingsProvider>

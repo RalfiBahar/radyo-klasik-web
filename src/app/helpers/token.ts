@@ -8,7 +8,9 @@ interface TokenResponse {
 
 export async function getToken(): Promise<string | null> {
   const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/auth/generate_token`,
+    process.env.NEXT_PUBLIC_REHEARSAL === "true"
+      ? "/listener-token"
+      : `${process.env.NEXT_PUBLIC_API_URL}/auth/generate_token`,
     {
       method: "POST",
       headers: {

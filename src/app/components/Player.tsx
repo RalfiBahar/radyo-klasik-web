@@ -28,7 +28,10 @@ const Player: React.FC<PlayerProps> = ({
   const [duration, setDuration] = useState(0);
 
   useEffect(() => {
-    audioRef.current = new Audio(audioUrl);
+    const player = new Audio();
+    player.preload = "none";
+    if (isRecording) player.src = audioUrl;
+    audioRef.current = player;
 
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
@@ -36,7 +39,7 @@ const Player: React.FC<PlayerProps> = ({
     const handleTimeUpdate = () => {
       if (audioRef.current) {
         setProgress(audioRef.current.currentTime);
-        setDuration(audioRef.current.duration);
+        setDuration(Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 0);
       }
     };
 
@@ -54,20 +57,26 @@ const Player: React.FC<PlayerProps> = ({
         audio.removeEventListener("pause", handlePause);
         audio.removeEventListener("timeupdate", handleTimeUpdate);
         audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        setIsPlaying(false);
       }
     };
-  }, [audioUrl, setIsPlaying]);
+  }, [audioUrl, setIsPlaying, isRecording]);
 
   const togglePlay = (): void => {
     if (!audioRef.current) return;
 
     if (isPlaying) {
       audioRef.current.pause();
+      if (!isRecording) {
+        audioRef.current.removeAttribute("src");
+        audioRef.current.load();
+      }
     } else {
       if (!isRecording) {
         // If it's not a recording, reset the stream for live playback
         //console.log("loading from scratch");
-        audioRef.current.currentTime = 0;
         audioRef.current.src = audioUrl;
         audioRef.current.load();
       }
@@ -95,7 +104,7 @@ const Player: React.FC<PlayerProps> = ({
           onSliderChange={handleSliderChange}
         />
       )}
-      <button onClick={togglePlay} {...props}>
+      <button aria-label={isPlaying ? "Pause" : "Play"} onClick={togglePlay} {...props}>
         {isPlaying ? (
           <Image
             src="/pause.svg"

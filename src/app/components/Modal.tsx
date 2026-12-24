@@ -29,17 +29,16 @@ const Modal: React.FC<ModalProps> = ({
 
   return (
     <>
-      <div className="flex flex-col justify-center items-center">
+      <button type="button" onClick={toggleModal} className="flex flex-col justify-center items-center">
         <Image
           src={src}
-          alt="Menu Icon"
+          alt={label ? "" : "About us"}
           width={width}
           height={height}
-          onClick={toggleModal}
           className={className ? className : "cursor-pointer mx-3"}
         />
-        <p>{label}</p>
-      </div>
+        <span>{label}</span>
+      </button>
       {isOpen && (
         <div
           className="fixed inset-0 flex items-center justify-center z-50"

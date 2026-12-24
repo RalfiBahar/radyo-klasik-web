@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useState, ReactNode } from "react";
+import React, { createContext, useContext, useState, ReactNode, useCallback } from "react";
 import { fetchWithAuth } from "../helpers/token";
 import { Recording } from "../types";
 
@@ -9,6 +9,7 @@ interface RecordingsContextType {
   recordingsLoaded: boolean;
   setRecordingsLoaded: React.Dispatch<React.SetStateAction<boolean>>;
   fetchRecordings: () => Promise<void>;
+  loadFailed: boolean;
 }
 
 const RecordingsContext = createContext<RecordingsContextType | undefined>(
@@ -19,46 +20,24 @@ export const RecordingsProvider = ({ children }: { children: ReactNode }) => {
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [recordingsLoaded, setRecordingsLoaded] = useState<boolean>(false);
 
-  const fetchRecordings = async () => {
-    // console.log("Fetching recordings...");
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const fetchRecordings = useCallback(async () => {
+    setLoadFailed(false);
     try {
-      const apiRoute = `${process.env.NEXT_PUBLIC_API_URL}/recording/recordings?limit=5`;
-      const response = await fetchWithAuth(apiRoute);
+      const response = await fetchWithAuth(
+        `${process.env.NEXT_PUBLIC_API_URL}/recording/recordings`, {}, 1
+      );
+      if (!response.ok) throw new Error("Archive unavailable");
       const data = await response.json();
-
-      const areDifferent = !areRecordingsIdentical(recordings, data.recordings);
-
-      if (areDifferent) {
-        // console.log("Different recordings detected");
-        setRecordingsLoaded(false);
-        setRecordings(data.recordings);
-        setRecordingsLoaded(true);
-      }
-    } catch (error) {
-      console.error("Failed to fetch recordings:", error);
-      setRecordingsLoaded(false);
+      if (!Array.isArray(data.recordings)) throw new Error("Invalid archive");
+      setRecordings(data.recordings);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setRecordingsLoaded(true);
     }
-  };
-
-  const areRecordingsIdentical = (
-    existingRecordings: string | any[],
-    newRecordings: string | any[]
-  ) => {
-    if (existingRecordings.length !== newRecordings.length) {
-      return false;
-    }
-
-    for (let i = 0; i < existingRecordings.length; i++) {
-      if (
-        JSON.stringify(existingRecordings[i]) !==
-        JSON.stringify(newRecordings[i])
-      ) {
-        return false;
-      }
-    }
-
-    return true;
-  };
+  }, []);
 
   return (
     <RecordingsContext.Provider
@@ -67,6 +46,7 @@ export const RecordingsProvider = ({ children }: { children: ReactNode }) => {
         setRecordings,
         fetchRecordings,
         recordingsLoaded,
+        loadFailed,
         setRecordingsLoaded,
       }}
     >

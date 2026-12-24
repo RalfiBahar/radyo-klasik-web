@@ -10,7 +10,7 @@ const HeaderMobile = () => {
         <Image
           src="/logo.svg"
           alt="Logo"
-          width={width * 0.3 || 60}
+          width={Math.min(width * 0.3, 170) || 60}
           height={40}
         />
       </div>

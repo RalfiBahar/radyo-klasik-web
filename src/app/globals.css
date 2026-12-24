@@ -12,3 +12,7 @@ body {
   /*font-family: "Campton", sans-serif;*/
   font-weight: 600;
 }
+
+body[data-rehearsal="true"] .min-h-screen {
+  min-height: calc(100svh - 1.5rem);
+}

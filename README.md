@@ -19,3 +19,9 @@ Feel free to connect with us via email or during our live shows. We look forward
 ### Contact Us
 
 E-Mail: [radyoklasik01@gmail.com](mailto:radyoklasik01@gmail.com)
+
+## Running the listener
+
+Use Node 24 and `npm ci`. For the private rehearsal, keep this repository next to `RadyoKlasik` and follow the [rehearsal guide](https://github.com/RalfiBahar/RadyoKlasik/blob/feature/self-hosted-radio/infra/REHEARSAL.md). That build uses its own configuration.
+
+For a standalone deployment configure the API URL and live stream URL from `.env.example` at build time. The legacy client also needs its existing listener-only bootstrap value. Browser-visible settings must never contain administrative, signing or storage keys. Keep local values in an ignored environment file.

@@ -19,7 +19,8 @@ const Recording: React.FC = () => {
   const router = useRouter();
   const params = useParams();
   const id = params.id;
-  const { recordings, fetchRecordings } = useRecordings();
+  const { recordings, loadFailed, fetchRecordings } = useRecordings();
+  const [ready, setReady] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const { width, height } = useWindowSize();
   const { resetTrack } = useNowPlayingContext();
@@ -27,21 +28,28 @@ const Recording: React.FC = () => {
   const recording = recordings.find((r) => r.id === id);
 
   useEffect(() => {
-    const getToken = async () => {
-      try {
-        const storedToken = localStorage.getItem("token");
-        setToken(storedToken);
-      } catch (error) {
-        console.error("Failed to fetch token", error);
+    let active = true;
+    // Loading the archive obtains (or refreshes) the listener token. Wait
+    // for that exchange even on a direct link in a brand new browser.
+    fetchRecordings().then(() => {
+      if (active) {
+        setToken(localStorage.getItem("token"));
+        setReady(true);
       }
-    };
-    getToken();
-    if (!recordings || !recording) {
-      fetchRecordings();
-    }
-  }, []);
+    });
+    return () => { active = false; };
+  }, [fetchRecordings]);
 
-  if (!recording || !token) {
+  if (ready && (loadFailed || !recording || !token)) {
+    return (
+      <main className="min-h-screen flex flex-col gap-4 items-center justify-center">
+        <p>{loadFailed ? "Archive unavailable" : "Recording unavailable"}</p>
+        <button className="underline" onClick={() => router.push("/recordings")}>Back to archive</button>
+      </main>
+    );
+  }
+
+  if (!ready || !recording || !token) {
     return (
       <div className="flex justify-center items-center h-screen">
         <LoadingScreenMobile />
@@ -54,10 +62,10 @@ const Recording: React.FC = () => {
     title: recording.title,
     artist: recording.artist,
     duration: recording.duration,
-    thumb: `${process.env.NEXT_PUBLIC_API_URL}/${recording.artwork}`,
+    thumb: recording.artwork ? `${process.env.NEXT_PUBLIC_API_URL}/${recording.artwork}` : "/album.png",
   };
 
-  const streamWithToken = `${process.env.NEXT_PUBLIC_API_URL}/${recording.stream}?token=${token}`;
+  const streamWithToken = `${process.env.NEXT_PUBLIC_API_URL}/${recording.stream}?token=${encodeURIComponent(token)}`;
 
   const WINDOW_CHANGE_HEIGHT = 750;
   const albumSize = height && height < WINDOW_CHANGE_HEIGHT ? 150 : 200;
@@ -71,7 +79,7 @@ const Recording: React.FC = () => {
     <div className="min-h-screen flex flex-col relative bg-cover bg-no-repeat">
       <HeaderMobile />
       <main
-        className="flex-grow flex flex-col items-center px-4 py-20 rounded-t-3xl bg-[#00EDA6] relative z-10 w-full"
+        className="flex-grow flex flex-col items-center px-4 pt-20 pb-[18vh] rounded-t-3xl bg-[#00EDA6] relative z-10 w-full"
         style={{
           backgroundImage: "url('/background-mobile.svg')",
           backgroundSize: "cover",

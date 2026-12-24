@@ -15,9 +15,12 @@ const useAnnouncement = () => {
             headers: {
               "Content-Type": "application/json",
             },
-          }
+          },
+          0
         );
 
+        // The station returns 404 when no announcement is published.
+        if (response.status === 404) return;
         if (!response.ok) {
           throw new Error("Failed to fetch announcement");
         }

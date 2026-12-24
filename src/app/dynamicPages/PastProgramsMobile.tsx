@@ -20,7 +20,7 @@ import LoadingScreenMobile from "./LoadingScreenMobile";
 
 const PastProgramsMobile: React.FC = () => {
   const { width, height } = useWindowSize();
-  const { recordingsLoaded, recordings, fetchRecordings } = useRecordings();
+  const { recordingsLoaded, recordings, loadFailed, fetchRecordings } = useRecordings();
 
   useEffect(() => {
     fetchRecordings();
@@ -40,7 +40,7 @@ const PastProgramsMobile: React.FC = () => {
           <Image
             src="/logo.svg"
             alt="Logo"
-            width={width * 0.3 || 60}
+            width={Math.min(width * 0.3, 170) || 60}
             height={40}
           />
         </div>
@@ -54,13 +54,18 @@ const PastProgramsMobile: React.FC = () => {
           backgroundRepeat: "no-repeat",
         }}
       >
-        <div className="flex flex-col text-center w-full">
+        <div className="flex flex-col text-center w-full max-w-2xl pb-[18vh]">
           <div className="flex justify-center items-center w-full p-3">
             <BackButton href="/" />
             {/* Centered Title */}
             <h1 className="text-2xl font-bold">Past Programs</h1>
           </div>
 
+          {loadFailed ? (
+            <button className="mt-8 underline" onClick={fetchRecordings}>Archive unavailable. Try again</button>
+          ) : recordings.length === 0 && (
+            <p className="mt-8">No recordings yet.</p>
+          )}
           {recordings.map((recording) => (
             <RecordingItem key={recording.id} recording={recording} />
           ))}

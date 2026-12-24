@@ -1,9 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Modal } from ".";
 
 const Header = () => {
   return (
-    <header className="bg-white flex justify-between items-center px-4 py-4 md:px-16 lg:px-64">
+    <header className="bg-white flex justify-between items-center px-4 py-4 md:px-[8vw]">
       <div className="flex items-center w-1/2 h-full">
         <Image
           src="/logo.svg"
@@ -19,19 +20,19 @@ const Header = () => {
       </div>
       <div className="flex items-center justify-center md:space-x-4">
         <div className="flex flex-col text-center md:text-right">
-          <a
-            href="http://www.radyoklasik.online"
+          <Link
+            href="/"
             className="text-lg md:text-2xl lg:text-3xl"
           >
             www.radyoklasik.online
-          </a>
-          <a
-            href="http://www.radyoklasik.online"
+          </Link>
+          <Link
+            href="/"
             className="text-sm md:text-lg"
           >
             {/* HERKES İÇİN KLASİK MÜZİK */}
             CLASSICAL MUSIC FOR EVERYONE
-          </a>
+          </Link>
         </div>
         <Modal />
       </div>

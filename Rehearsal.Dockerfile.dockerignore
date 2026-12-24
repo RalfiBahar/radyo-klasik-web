@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!src/**
+!public/**
+!campton/**
+!next-env.d.ts
+!*.config.*
+!tsconfig.json
+!.eslintrc.json
+**/.env*
+**/*.pem
