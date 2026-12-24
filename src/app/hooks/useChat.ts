@@ -5,6 +5,7 @@ import { fetchWithAuth } from "../helpers/token";
 interface Message {
   id: string;
   sender: string;
+  admin?: boolean;
   message: string;
   timestamp: string;
 }
@@ -45,13 +46,15 @@ const useChat = () => {
       );
 
       if (response.ok) {
-        fetchMessages();
+        await fetchMessages();
+        return true;
       } else {
         setError("Failed to send message.");
       }
     } catch (err) {
       setError("Failed to send message.");
     }
+    return false;
   };
 
   return { messages, fetchMessages, sendMessage, error };

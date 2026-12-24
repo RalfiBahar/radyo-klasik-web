@@ -1,29 +1,27 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import Home from "./dynamicPages/Home";
-import HomeMobile from "./dynamicPages/HomeMobile";
-import { useWindowSize } from "./hooks/useWindowSize";
-import { CircularProgress } from "@mui/material";
+import Link from "next/link";
+import { LuArrowUpRight } from "react-icons/lu";
+import { useNowPlayingContext } from "./context/NowPlayingContext";
+import { Play } from "./components/RadioPlayer";
+import Artwork from "./components/Artwork";
+import { Latest } from "./components/Programmes";
 
-export default function Index() {
-  const { width } = useWindowSize();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    if (width) {
-      setIsMobile(width < 768);
-      setIsLoading(false);
-    }
-  }, [width]);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-[#68EAAC]">
-        <CircularProgress sx={{ color: "#000" }} />
+export default function Live() {
+  const { nowPlaying } = useNowPlayingContext();
+  return <>
+    <section className="hero broadcast">
+      <div className="hero-copy">
+        <p className="eyebrow"><i />On air</p>
+        <h1>{nowPlaying?.title || "Radyo Klasik"}</h1>
+        <p className="presenter">{nowPlaying?.artist || "Classical music for everyone"}</p>
+        {nowPlaying?.album && <p className="album">{nowPlaying.album}</p>}
+        <div className="actions">
+          <Play item="live" label="Listen live" />
+          <Link href="/recordings">Explore archive <LuArrowUpRight /></Link>
+        </div>
       </div>
-    );
-  }
-
-  return <div>{isMobile ? <HomeMobile /> : <Home />}</div>;
+      <div className="hero-image"><Artwork src={nowPlaying?.thumb} /></div>
+    </section>
+    <Latest />
+  </>;
 }

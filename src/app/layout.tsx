@@ -1,72 +1,44 @@
 import type { Metadata } from "next";
-import Head from "next/head";
-import "./globals.css";
-import { Questrial } from "next/font/google";
-import { RecordingsProvider } from "./context/RecordingsContext";
-import { NowPlayingProvider } from "./context/NowPlayingContext";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/react";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import { RecordingsProvider } from "./context/RecordingsContext";
+import { NowPlayingProvider } from "./context/NowPlayingContext";
+import { PlayerProvider } from "./components/RadioPlayer";
+import Station from "./components/Station";
+import "./globals.css";
 
-const questrial = Questrial({ subsets: ["latin"], weight: "400" });
-
+const campton = localFont({
+  src: [
+    { path: "../../campton/CamptonBook.otf", weight: "400" },
+    { path: "../../campton/CamptonMedium.otf", weight: "500" },
+    { path: "../../campton/CamptonSemiBold.otf", weight: "600" },
+    { path: "../../campton/CamptonBold.otf", weight: "700" },
+  ],
+  display: "swap",
+});
+const rehearsal = process.env.NEXT_PUBLIC_REHEARSAL === "true";
 export const metadata: Metadata = {
-  title: process.env.NEXT_PUBLIC_REHEARSAL === "true" ? "Rehearsal · Radyo Klasik" : "Radyo Klasik",
-  description: "Herkes için klasik müzik!",
+  metadataBase: new URL(rehearsal ? "http://localhost:8787" : "https://www.radyoklasik.online"),
+  title: { default: rehearsal ? "Rehearsal · Radyo Klasik" : "Radyo Klasik", template: "%s · Radyo Klasik" },
+  description: "Herkes için klasik müzik! Listen live and explore the Radyo Klasik programme archive.",
+  openGraph: { title: "Radyo Klasik", images: ["/radyo-klasik-banner.png"] },
+  twitter: { card: "summary_large_image", images: ["/radyo-klasik-banner.png"] },
+  ...(rehearsal && { robots: { index: false, follow: false } }),
 };
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RecordingsProvider>
-      <NowPlayingProvider>
-        <html lang="en">
-          <Head>
-            {/* Primary Meta Tags */}
-            <title>Radyo Klasik</title>
-            <meta name="description" content="Herkes için klasik müzik!" />
-
-            {/* Google / Search Engine Tags */}
-            <meta itemProp="name" content="Radyo Klasik Online" />
-            <meta itemProp="description" content="Herkes için klasik müzik!" />
-            <meta itemProp="image" content="/radyo-klasik-banner.png" />
-
-            {/* Facebook Meta Tags */}
-            <meta property="og:url" content="https://www.radyoklasik.online/" />
-            <meta property="og:type" content="website" />
-            <meta property="og:title" content="Radyo Klasik Online" />
-            <meta
-              property="og:description"
-              content="Herkes için klasik müzik!"
-            />
-            <meta property="og:image" content="/radyo-klasik-banner.png" />
-
-            {/* Twitter Meta Tags */}
-            <meta name="twitter:card" content="summary_large_image" />
-            <meta name="twitter:title" content="Radyo Klasik Online" />
-            <meta
-              name="twitter:description"
-              content="Herkes için klasik müzik!"
-            />
-            <meta name="twitter:image" content="/radyo-klasik-banner.png" />
-          </Head>
-          <body className={questrial.className} data-rehearsal={process.env.NEXT_PUBLIC_REHEARSAL}>
-            {process.env.NEXT_PUBLIC_REHEARSAL === "true" ? (
-              <div className="h-6 bg-amber-300 text-center text-xs font-bold leading-6 tracking-widest text-black">
-                PRIVATE REHEARSAL
-              </div>
-            ) : (
-              <>
-                <Analytics />
-                <GoogleAnalytics gaId="G-STXF4TF3YF" />
-              </>
-            )}
-            {children}
-          </body>
-        </html>
-      </NowPlayingProvider>
-    </RecordingsProvider>
+    <html lang="en">
+      <body className={campton.className}>
+        <RecordingsProvider>
+          <NowPlayingProvider>
+            <PlayerProvider>
+              <Station rehearsal={rehearsal}>{children}</Station>
+            </PlayerProvider>
+          </NowPlayingProvider>
+        </RecordingsProvider>
+        {!rehearsal && <><Analytics /><GoogleAnalytics gaId="G-STXF4TF3YF" /></>}
+      </body>
+    </html>
   );
 }

@@ -1,15 +1,7 @@
-export interface SongData {
-  id: string;
-  title: string;
-  artist: string;
-  thumb: string;
-  duration: number | undefined;
-}
-
 export interface Recording {
-  album: string;
+  album: string | null;
   artist: string;
-  artwork: string;
+  artwork: string | null;
   date: string;
   duration: number;
   filename: string;

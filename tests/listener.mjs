@@ -1,0 +1,107 @@
+// Run after a production build. All station data is supplied in the browser,
+// so CI never needs listener credentials or access to a radio server.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { chromium } from "playwright-core";
+
+const origin = "http://127.0.0.1:3187";
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3187"],
+  { stdio: "inherit" });
+const newest = {
+  id: "latest", title: "İstanbul in the morning", artist: "A. Demir",
+  date: "2026-05-16T18:00:00Z", duration: 5400, stream: "recording/recordings/test.mp3",
+};
+const older = {
+  ...newest, id: "earlier", title: "Evening concert " + "W".repeat(75), duration: 7200,
+  artist: "B. Kaya", date: "2026-04-15T20:00:00Z",
+};
+let browser;
+try {
+  let ready = false;
+  for (let n = 0; n < 60 && !ready; n++) {
+    assert.equal(server.exitCode, null, "Test server exited");
+    await sleep(250);
+    ready = await fetch(origin).then(r => r.ok).catch(() => false);
+  }
+  assert(ready, "Test server did not start");
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  for (const width of [1440, 390, 320]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    page.setDefaultTimeout(8000);
+    const failures = [];
+    page.on("pageerror", err => failures.push(err.message));
+    let recordings = [newest, older];
+    await page.route("**/*", route => {
+      const address = new URL(route.request().url());
+      const replies = {
+        "/auth/generate_token": { access_token: "test" },
+        "/listener-token": { access_token: "test" },
+        "/playout/nowplaying": { title: "On air test", artist: "Radio" },
+        "/recording/announcement": { announcement: "Test announcement" },
+        "/recording/recordings": { recordings },
+        "/chat/chats": { chats: [] },
+      };
+      if (Object.hasOwn(replies, address.pathname)) {
+        return route.fulfill({ json: replies[address.pathname], headers: {
+          "access-control-allow-origin": origin,
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+        } });
+      }
+      if (address.origin === origin) return route.continue();
+      return route.abort();
+    });
+    const button = name => page.getByRole("button", { name, exact: true });
+    const fits = async () => {
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
+        "Horizontal overflow at " + width + " on " + new URL(page.url()).pathname);
+    };
+    await page.goto(origin + "/recordings/latest");
+    await page.getByRole("heading", { name: newest.title }).waitFor();
+    await page.getByText("1:30:00", { exact: true }).waitFor();
+    await fits();
+    await button("Save " + newest.title).click();
+    await page.getByText("Back to archive").click();
+    await button("Saved").click();
+    const rows = page.locator(".episode");
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 1);
+    await button("Saved").click();
+    await page.getByLabel("Sort recordings").selectOption("long");
+    assert.match(await rows.first().innerText(), /Evening concert/);
+    await fits();
+    const input = page.getByLabel("Search recordings");
+    await input.fill("istanbul");
+    assert.equal(await rows.count(), 1);
+    await input.fill("missing");
+    await page.getByText("No matches").waitFor();
+    await button("Clear search").click();
+    await page.locator('nav a[href="/"]').click();
+    await page.getByRole("heading", { name: "On air test" }).waitFor();
+    await fits();
+    await button("Announcements").click();
+    await page.getByRole("dialog").getByText("Test announcement").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator('nav a[href="/landing"]').click();
+    await page.locator(".about").waitFor();
+    await fits();
+    recordings = [];
+    await page.goto(origin + "/recordings");
+    await page.getByText("No recordings yet").waitFor();
+    await page.goto(origin + "/recordings/deleted");
+    await page.getByText("Recording unavailable").waitFor();
+    assert.deepEqual(failures, []);
+    await page.close();
+    console.log("Listener passed at " + width + "px");
+  }
+} finally {
+  await browser?.close();
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = once(server, "exit");
+    server.kill();
+    await exited;
+  }
+}

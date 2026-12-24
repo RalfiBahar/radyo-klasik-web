@@ -1,33 +1,32 @@
 "use client";
-import React, { createContext, useContext, useState, ReactNode, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { fetchWithAuth } from "../helpers/token";
-import { Recording } from "../types";
+import type { Recording } from "../types";
 
-interface RecordingsContextType {
+type Archive = {
   recordings: Recording[];
-  setRecordings: React.Dispatch<React.SetStateAction<Recording[]>>;
   recordingsLoaded: boolean;
-  setRecordingsLoaded: React.Dispatch<React.SetStateAction<boolean>>;
-  fetchRecordings: () => Promise<void>;
   loadFailed: boolean;
-}
+  fetchRecordings: () => Promise<void>;
+  saved: string[];
+  toggleSaved: (id: string) => void;
+};
+const RecordingsContext = createContext<Archive | null>(null);
+const savedKey = "klasik.saved";
 
-const RecordingsContext = createContext<RecordingsContextType | undefined>(
-  undefined
-);
-
-export const RecordingsProvider = ({ children }: { children: ReactNode }) => {
+export function RecordingsProvider({ children }: { children: React.ReactNode }) {
   const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [recordingsLoaded, setRecordingsLoaded] = useState<boolean>(false);
-
+  const [recordingsLoaded, setRecordingsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
+  const inFlight = useRef(false);
 
   const fetchRecordings = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoadFailed(false);
     try {
-      const response = await fetchWithAuth(
-        `${process.env.NEXT_PUBLIC_API_URL}/recording/recordings`, {}, 1
-      );
+      const response = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/recording/recordings`, {}, 1);
       if (!response.ok) throw new Error("Archive unavailable");
       const data = await response.json();
       if (!Array.isArray(data.recordings)) throw new Error("Invalid archive");
@@ -35,30 +34,39 @@ export const RecordingsProvider = ({ children }: { children: ReactNode }) => {
     } catch {
       setLoadFailed(true);
     } finally {
+      inFlight.current = false;
       setRecordingsLoaded(true);
     }
   }, []);
 
+  useEffect(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem(savedKey) || "[]");
+      if (Array.isArray(list)) setSaved(list.filter(id => typeof id === "string"));
+    } catch { /* Private browsing can restrict storage. */ }
+    void fetchRecordings();
+    const refresh = () => { if (!document.hidden) void fetchRecordings(); };
+    document.addEventListener("visibilitychange", refresh);
+    const timer = setInterval(refresh, 120000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      clearInterval(timer);
+    };
+  }, [fetchRecordings]);
+
+  function toggleSaved(id: string) {
+    const next = saved.includes(id) ? saved.filter(item => item !== id) : [...saved, id];
+    setSaved(next);
+    try { localStorage.setItem(savedKey, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
   return (
-    <RecordingsContext.Provider
-      value={{
-        recordings,
-        setRecordings,
-        fetchRecordings,
-        recordingsLoaded,
-        loadFailed,
-        setRecordingsLoaded,
-      }}
-    >
+    <RecordingsContext.Provider value={{ recordings, recordingsLoaded, fetchRecordings, loadFailed, saved, toggleSaved }}>
       {children}
     </RecordingsContext.Provider>
   );
-};
-
-export const useRecordings = () => {
-  const context = useContext(RecordingsContext);
-  if (!context) {
-    throw new Error("useRecordings must be used within a RecordingsProvider");
-  }
-  return context;
-};
+}
+export function useRecordings() {
+  const value = useContext(RecordingsContext);
+  if (!value) throw new Error("Missing recordings provider");
+  return value;
+}

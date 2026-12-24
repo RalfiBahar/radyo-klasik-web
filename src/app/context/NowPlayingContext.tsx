@@ -1,70 +1,35 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 
-export interface NowPlaying {
-  album: string;
-  artist: string;
+interface NowPlaying {
+  album: string | null;
+  artist: string | null;
   title: string;
-  thumb: string;
+  thumb: string | null;
 }
 
-interface NowPlayingContextProps {
-  nowPlaying: NowPlaying | null;
-  isPlaying: boolean;
-  setIsPlaying: (isPlaying: boolean) => void;
-  resetTrack: () => void;
-}
-
-const NowPlayingContext = createContext<NowPlayingContextProps | undefined>(
-  undefined
-);
-
-export const NowPlayingProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+const NowPlayingContext = createContext<NowPlaying | null>(null);
+export function NowPlayingProvider({ children }: { children: React.ReactNode }) {
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-
-  const resetTrack = () => {
-    setIsPlaying(false);
-  };
-
   useEffect(() => {
-    const fetchNowPlaying = async () => {
+    const controller = new AbortController();
+    async function refresh() {
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/playout/nowplaying`
-        );
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/playout/nowplaying`, {
+          signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) return;
         const data = await response.json();
-        // The self-hosted API returns all-null fields during off-air silence;
-        // treat that as "nothing playing" so the station tagline shows.
-        setNowPlaying(data && data.title ? data : null);
-      } catch (error) {
-        console.error("Error fetching now playing info:", error);
-      }
-    };
-
-    fetchNowPlaying();
-    const interval = setInterval(fetchNowPlaying, 30000);
-
-    return () => clearInterval(interval);
+        setNowPlaying(data?.title ? data : null);
+      } catch { /* Keep the last good title through a network interruption. */ }
+    }
+    void refresh();
+    const interval = setInterval(refresh, 30000);
+    return () => { clearInterval(interval); controller.abort(); };
   }, []);
+  return <NowPlayingContext.Provider value={nowPlaying}>{children}</NowPlayingContext.Provider>;
+}
 
-  return (
-    <NowPlayingContext.Provider
-      value={{ nowPlaying, isPlaying, setIsPlaying, resetTrack }}
-    >
-      {children}
-    </NowPlayingContext.Provider>
-  );
-};
-
-export const useNowPlayingContext = () => {
-  const context = useContext(NowPlayingContext);
-  if (context === undefined) {
-    throw new Error(
-      "useNowPlayingContext must be used within a NowPlayingProvider"
-    );
-  }
-  return context;
-};
+export function useNowPlayingContext() {
+  return { nowPlaying: useContext(NowPlayingContext) };
+}

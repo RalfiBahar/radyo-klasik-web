@@ -25,3 +25,9 @@ E-Mail: [radyoklasik01@gmail.com](mailto:radyoklasik01@gmail.com)
 Use Node 24 and `npm ci`. For the private rehearsal, keep this repository next to `RadyoKlasik` and follow the [rehearsal guide](https://github.com/RalfiBahar/RadyoKlasik/blob/feature/self-hosted-radio/infra/REHEARSAL.md). That build uses its own configuration.
 
 For a standalone deployment configure the API URL and live stream URL from `.env.example` at build time. The legacy client also needs its existing listener-only bootstrap value. Browser-visible settings must never contain administrative, signing or storage keys. Keep local values in an ignored environment file.
+
+## Preview and verify the interface
+
+The rehearsal bar switches between Mint, Paper and Nocturne. For a direct link use `/recordings?look=mint`, `?look=paper` or `?look=nocturne` on the rehearsal host. The choice stays in the current tab. Mint is the default for standard builds.
+
+Run `npm run lint`, `npx tsc --noEmit`, `npm run build` and `npm test`. The browser tests start the built site on loopback port 3187, use a fresh Chrome profile and supply fixture data. They need Chrome installed. Use the rehearsal for real audio and chat checks.
