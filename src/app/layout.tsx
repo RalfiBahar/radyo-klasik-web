@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/react";
 import { GoogleAnalytics } from "@next/third-parties/google";
-import { RecordingsProvider } from "./context/RecordingsContext";
 import { NowPlayingProvider } from "./context/NowPlayingContext";
 import { PlayerProvider } from "./components/RadioPlayer";
 import Station from "./components/Station";
@@ -30,13 +29,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className={campton.className}>
-        <RecordingsProvider>
-          <NowPlayingProvider>
-            <PlayerProvider>
-              <Station rehearsal={rehearsal}>{children}</Station>
-            </PlayerProvider>
-          </NowPlayingProvider>
-        </RecordingsProvider>
+        <NowPlayingProvider>
+          <PlayerProvider>
+            <Station rehearsal={rehearsal}>{children}</Station>
+          </PlayerProvider>
+        </NowPlayingProvider>
         {!rehearsal && <><Analytics /><GoogleAnalytics gaId="G-STXF4TF3YF" /></>}
       </body>
     </html>

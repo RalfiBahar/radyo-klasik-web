@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { LuPause, LuPlay, LuRotateCcw, LuRotateCw, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { useNowPlayingContext } from "../context/NowPlayingContext";
 import { initializeToken } from "../helpers/token";
@@ -145,11 +146,35 @@ export function Timeline() {
   </div>;
 }
 
-export function PlayerBar() {
+export function PlayerBar({ livePage }: { livePage: boolean }) {
   const p = usePlayer();
   const { nowPlaying } = useNowPlayingContext();
   const previousVolume = useRef(1);
-  if (!p.source) return null;
+  if (!p.source && !livePage) return null;
+  const volume = (
+    <div className="volume">
+      <button aria-label={p.volume ? "Mute" : "Unmute"} onClick={() => {
+        if (p.volume) previousVolume.current = p.volume;
+        p.changeVolume(p.volume ? 0 : previousVolume.current);
+      }}>{p.volume ? <LuVolume2 /> : <LuVolumeX />}</button>
+      <input aria-label="Volume" type="range" min="0" max="1" step="0.01" value={p.volume}
+        style={{ "--filled": p.volume * 100 + "%" } as React.CSSProperties}
+        onChange={e => p.changeVolume(Number(e.target.value))} />
+    </div>
+  );
+  if (!p.source || (livePage && p.source === "live")) {
+    return (
+      <section className="live-player" aria-label="Live radio player">
+        <div className="frame">
+          <Play item="live" label="Listen live" />
+          {p.error && <p role="alert">{p.error}</p>}
+          {volume}
+          <Image unoptimized width={42} height={42} alt=""
+            src={p.playing ? "/soundwave.gif" : "/soundwave.png"} />
+        </div>
+      </section>
+    );
+  }
   const rec = p.source === "live" ? null : p.source;
   return (
     <section className="player-bar" aria-label="Audio player">
@@ -166,15 +191,7 @@ export function PlayerBar() {
         </div>
         {p.error ? <p role="alert">{p.error}</p> : rec ? <Timeline /> :
           <span className="eyebrow stream-state"><i />{p.busy ? "Connecting" : p.playing ? "Listening live" : "Paused"}</span>}
-        <div className="volume">
-          <button aria-label={p.volume ? "Mute" : "Unmute"} onClick={() => {
-            if (p.volume) previousVolume.current = p.volume;
-            p.changeVolume(p.volume ? 0 : previousVolume.current);
-          }}>{p.volume ? <LuVolume2 /> : <LuVolumeX />}</button>
-          <input aria-label="Volume" type="range" min="0" max="1" step="0.01" value={p.volume}
-            style={{ "--filled": p.volume * 100 + "%" } as React.CSSProperties}
-            onChange={e => p.changeVolume(Number(e.target.value))} />
-        </div>
+        {volume}
         <button className="close-player" onClick={p.close} aria-label="Close player"><LuX /></button>
       </div>
     </section>

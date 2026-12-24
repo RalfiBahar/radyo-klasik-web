@@ -28,18 +28,21 @@ try {
   assert(ready, "Test server did not start");
   browser = await chromium.launch({ channel: "chrome", headless: true });
   for (const width of [1440, 390, 320]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 850 } });
     page.setDefaultTimeout(8000);
     const failures = [];
     page.on("pageerror", err => failures.push(err.message));
     let recordings = [newest, older];
+    let announcement = "Test announcement";
+    let archiveRequests = 0;
     await page.route("**/*", route => {
       const address = new URL(route.request().url());
+      if (address.pathname === "/recording/recordings") archiveRequests++;
       const replies = {
         "/auth/generate_token": { access_token: "test" },
         "/listener-token": { access_token: "test" },
         "/playout/nowplaying": { title: "On air test", artist: "Radio" },
-        "/recording/announcement": { announcement: "Test announcement" },
+        "/recording/announcement": { announcement },
         "/recording/recordings": { recordings },
         "/chat/chats": { chats: [] },
       };
@@ -54,20 +57,36 @@ try {
       return route.abort();
     });
     const button = name => page.getByRole("button", { name, exact: true });
+    const announcements = page.getByRole("region", { name: "Announcements" });
+    const noAnnouncements = async () => {
+      assert.equal(await button("Announcements").count(), 0);
+      assert.equal(await announcements.count(), 0);
+    };
     const fits = async () => {
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
         "Horizontal overflow at " + width + " on " + new URL(page.url()).pathname);
     };
+    await page.goto(origin);
+    await announcements.getByText(announcement).waitFor();
+    await button("Listen live").waitFor();
+    await fits();
+    assert(await announcements.evaluate(section => section.getBoundingClientRect().bottom <=
+      document.querySelector(".live-player").getBoundingClientRect().top), "Announcement obscured at " + width);
+    assert.equal(archiveRequests, 0);
+    assert.equal(await page.locator(".episode, .latest").count(), 0);
+    assert.equal(await button("Announcements").count(), 0);
     await page.goto(origin + "/recordings/latest");
     await page.getByRole("heading", { name: newest.title }).waitFor();
     await page.getByText("1:30:00", { exact: true }).waitFor();
+    await noAnnouncements();
     await fits();
     await button("Save " + newest.title).click();
     await page.getByText("Back to archive").click();
     await button("Saved").click();
     const rows = page.locator(".episode");
     await rows.first().waitFor();
+    await noAnnouncements();
     assert.equal(await rows.count(), 1);
     await button("Saved").click();
     await page.getByLabel("Sort recordings").selectOption("long");
@@ -79,14 +98,18 @@ try {
     await input.fill("missing");
     await page.getByText("No matches").waitFor();
     await button("Clear search").click();
+    announcement = "";
     await page.locator('nav a[href="/"]').click();
     await page.getByRole("heading", { name: "On air test" }).waitFor();
+    await announcements.getByText("No announcements right now.").waitFor();
+    assert.equal(await page.locator(".episode, .latest").count(), 0);
     await fits();
-    await button("Announcements").click();
-    await page.getByRole("dialog").getByText("Test announcement").waitFor();
+    await button("Chat").click();
+    await page.getByRole("dialog", { name: "Listener chat" }).waitFor();
     await page.keyboard.press("Escape");
     await page.locator('nav a[href="/landing"]').click();
     await page.locator(".about").waitFor();
+    await noAnnouncements();
     await fits();
     recordings = [];
     await page.goto(origin + "/recordings");

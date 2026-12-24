@@ -74,12 +74,12 @@ export function ArchiveStatus() {
   return null;
 }
 
-export function Latest({ except }: { except?: string }) {
+export function Latest({ except }: { except: string }) {
   const { recordings } = useRecordings();
   const items = recordings.filter(item => item.id !== except).slice(0, 3);
-  if (!items.length && except) return null;
+  if (!items.length) return null;
   return <section className="latest">
-    <div className="section-line"><h2>{except ? "More to explore" : "Recent recordings"}</h2>
+    <div className="section-line"><h2>More to explore</h2>
       <Link href="/recordings" className="text-link">View archive <LuArrowRight /></Link>
     </div>
     <ArchiveStatus />

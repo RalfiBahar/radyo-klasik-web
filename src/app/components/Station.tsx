@@ -3,8 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LuBell, LuMessageCircle, LuRadio, LuX } from "react-icons/lu";
-import useAnnouncement from "../hooks/useAnnouncement";
+import { LuMessageCircle, LuRadio, LuX } from "react-icons/lu";
 import { PlayerBar } from "./RadioPlayer";
 import Chat from "./ChatModal";
 
@@ -43,14 +42,14 @@ function Preview({ change }: { change: (name: string) => void }) {
 export default function Station({ children, rehearsal }: { children: React.ReactNode; rehearsal: boolean }) {
   const path = usePathname();
   const [look, setLook] = useState("Mint");
-  const [panel, setPanel] = useState<"Chat" | "Announcements" | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const isLivePage = path === "/";
   const modal = useRef<HTMLDialogElement>(null);
-  const { announcement, loading, error } = useAnnouncement();
   useEffect(() => {
-    if (panel) modal.current?.showModal();
+    if (chatOpen) modal.current?.showModal();
     else modal.current?.close();
-  }, [panel]);
-  return <div className="station" data-look={look}>
+  }, [chatOpen]);
+  return <div className="station" data-look={look} data-live={isLivePage}>
     {rehearsal && <Preview change={setLook} />}
     <header className="mast">
       <div className="frame mast-inner">
@@ -63,29 +62,21 @@ export default function Station({ children, rehearsal }: { children: React.React
           <Link href="/landing" aria-current={path === "/landing" ? "page" : undefined}>About</Link>
         </nav>
         <div className="head-tools">
-          <button aria-label="Announcements" className="bell round" onClick={() => setPanel("Announcements")}>
-            <LuBell />{announcement && <i />}
-          </button>
-          <button className="chat-button" onClick={() => setPanel("Chat")}><LuMessageCircle />Chat</button>
+          <button className="chat-button" onClick={() => setChatOpen(true)}><LuMessageCircle />Chat</button>
         </div>
       </div>
     </header>
-    <main className="frame">
-      {path === "/" && announcement && <button className="news" onClick={() => setPanel("Announcements")}>
-        <LuBell /><span>{announcement}</span>
-      </button>}
-      {children}
-    </main>
-    <dialog ref={modal} aria-labelledby="panel-title" onClose={() => setPanel(null)}
-      onClick={e => { if (e.target === modal.current) setPanel(null); }}>
+    <main className={isLivePage ? "live-page" : "frame"}>{children}</main>
+    <dialog ref={modal} aria-labelledby="panel-title" onClose={() => setChatOpen(false)}
+      onClick={e => { if (e.target === modal.current) setChatOpen(false); }}>
       <div className="dialog-body">
         <div className="section-line">
-          <h2 id="panel-title">{panel === "Chat" ? "Listener chat" : "Announcements"}</h2>
-          <button className="round" aria-label="Close" onClick={() => setPanel(null)}><LuX /></button>
+          <h2 id="panel-title">Listener chat</h2>
+          <button className="round" aria-label="Close" onClick={() => setChatOpen(false)}><LuX /></button>
         </div>
-        {panel === "Chat" ? <Chat /> : <p className="notice">{loading ? "Loading…" : error || announcement || "No announcements yet."}</p>}
+        {chatOpen && <Chat />}
       </div>
     </dialog>
-    <PlayerBar />
+    <PlayerBar livePage={isLivePage} />
   </div>;
 }
