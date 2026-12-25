@@ -121,7 +121,7 @@ nav svg { color: var(--accent); width: 22px; height: 22px; }
 .live-player .play { background: transparent; color: inherit; padding: 0; font-size: 18px; gap: 16px; }
 .live-player .play svg { width: 66px; height: 66px; padding: 18px; border: 2px solid; border-radius: 50%; }
 .live-player .volume { margin-left: auto; }
-.live-player [role=alert] { font-size: 14px; }
+.live-player [role=alert], .live-player [role=status] { font-size: 14px; }
 
 /* Archive and About */
 .hero {

@@ -7,15 +7,16 @@ import { useNowPlayingContext } from "../context/NowPlayingContext";
 import { initializeToken } from "../helpers/token";
 import { trackReplay } from "../helpers/replayProgress";
 import { formatTime } from "../helpers/formatTime";
+import { cacheBustedLiveURL, liveBaseURL, liveStallMs, reconnectDelayMs, reconnectGiveUpMs } from "../helpers/liveStream";
 import { applyMediaSession, setMediaSessionHandlers } from "../helpers/mediaSession";
 import type { Recording } from "../types";
 import Artwork, { cover } from "./Artwork";
 
-const liveURL = process.env.NEXT_PUBLIC_STREAM_URL || "https://stream.radyoklasik.online/stream";
+const liveURL = liveBaseURL;
 type Source = Recording | "live";
 const key = (s: Source) => s === "live" ? s : s.id;
 type Player = {
-  source: Source | null; playing: boolean; busy: boolean; progress: number;
+  source: Source | null; playing: boolean; busy: boolean; reconnecting: boolean; progress: number;
   duration: number; volume: number; error: string;
   toggle: (s: Source) => void; seek: (seconds: number) => void;
   changeVolume: (v: number) => void; close: () => void;
@@ -40,15 +41,46 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [error, setError] = useState("");
+  const [reconnecting, setReconnecting] = useState(false);
   const { nowPlaying } = useNowPlayingContext();
   const sourceRef = useRef(source);
   const playingRef = useRef(playing);
   const busyRef = useRef(busy);
   const toggleRef = useRef<(next: Source) => Promise<void>>(async () => {});
+  const wantLive = useRef(false);
+  const reconnectTimer = useRef<number | null>(null);
+  const reconnectAttempt = useRef(0);
+  const reconnectDeadline = useRef(0);
+  const lastLiveTime = useRef(0);
+  const lastLiveProgress = useRef(0);
+  const seenLiveProgress = useRef(false);
+  const waitingSince = useRef(0);
+  const reconnectLive = useRef<(immediate?: boolean) => void>(() => {});
+  const giveUpLiveRef = useRef(() => {});
   sourceRef.current = source;
   playingRef.current = playing;
   busyRef.current = busy;
 
+  function clearReconnectTimer() {
+    if (reconnectTimer.current !== null) {
+      window.clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+    }
+  }
+  function resetLiveWatch() {
+    lastLiveTime.current = 0;
+    lastLiveProgress.current = Date.now();
+    seenLiveProgress.current = false;
+    waitingSince.current = 0;
+  }
+  function stopLiveIntent() {
+    wantLive.current = false;
+    reconnectAttempt.current = 0;
+    reconnectDeadline.current = 0;
+    clearReconnectTimer();
+    setReconnecting(false);
+    resetLiveWatch();
+  }
   function release() {
     const el = audio.current!;
     finishReplay.current?.();
@@ -64,26 +96,90 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }
   function close() {
     operation.current++;
+    stopLiveIntent();
     release();
     setSource(null);
+  }
+  function giveUpLive() {
+    stopLiveIntent();
+    setBusy(false);
+    setPlaying(false);
+    setError("Playback failed. Press play to retry.");
+  }
+  async function connectLive(id: number, bustCache: boolean) {
+    const el = audio.current!;
+    el.src = bustCache ? cacheBustedLiveURL(liveURL) : liveURL;
+    setSource("live");
+    setBusy(true);
+    try {
+      await el.play();
+    } catch {
+      if (operation.current !== id || !wantLive.current) return;
+      reconnectLive.current();
+    }
+  }
+  function scheduleLiveReconnect(immediate = false) {
+    if (!wantLive.current) return;
+    if (!immediate && reconnectTimer.current !== null) return;
+    if (!reconnectDeadline.current) reconnectDeadline.current = Date.now() + reconnectGiveUpMs;
+    if (Date.now() >= reconnectDeadline.current) {
+      giveUpLive();
+      return;
+    }
+    setReconnecting(true);
+    setBusy(true);
+    setPlaying(false);
+    setError("");
+    const delay = immediate ? 0 : reconnectDelayMs(reconnectAttempt.current++);
+    const id = ++operation.current;
+    clearReconnectTimer();
+    reconnectTimer.current = window.setTimeout(() => {
+      reconnectTimer.current = null;
+      if (operation.current !== id || !wantLive.current) return;
+      if (Date.now() >= reconnectDeadline.current) {
+        giveUpLive();
+        return;
+      }
+      const el = audio.current!;
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+      resetLiveWatch();
+      void connectLive(id, true);
+    }, delay);
+  }
+  reconnectLive.current = scheduleLiveReconnect;
+  giveUpLiveRef.current = giveUpLive;
+  function liveConnectionLost() {
+    if (!wantLive.current || sourceRef.current !== "live") return false;
+    scheduleLiveReconnect();
+    return true;
   }
   async function toggle(next: Source) {
     const el = audio.current!;
     const id = ++operation.current;
     const same = source && key(source) === key(next);
     if (same && (playing || busy)) {
-      if (next === "live" || !el.src) release();
-      else { el.pause(); setBusy(false); setPlaying(false); }
+      if (next === "live" || !el.src) {
+        stopLiveIntent();
+        release();
+      } else { el.pause(); setBusy(false); setPlaying(false); }
       return;
     }
     const resume = same && next !== "live" && el.src && !el.error && !el.ended && !error;
     if (!resume) release();
     setSource(next);
     setBusy(true);
+    setError("");
     try {
       if (!resume) {
-        if (next === "live") el.src = liveURL;
-        else {
+        if (next === "live") {
+          stopLiveIntent();
+          wantLive.current = true;
+          resetLiveWatch();
+          el.src = liveURL;
+        } else {
+          stopLiveIntent();
           const token = await initializeToken();
           if (operation.current !== id) return;
           const path = next.stream.replace(/^\/+/, "");
@@ -95,6 +191,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       await el.play();
     } catch {
       if (operation.current !== id) return;
+      if (next === "live" && wantLive.current) {
+        scheduleLiveReconnect();
+        return;
+      }
       setError("Playback failed. Press play to retry.");
       setPlaying(false);
       setBusy(false);
@@ -119,6 +219,39 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     applyMediaSession({ source, playing: playing || busy, nowPlaying });
   }, [source, playing, busy, nowPlaying]);
+  useEffect(() => {
+    function liveInterrupted() {
+      const el = audio.current;
+      if (!el || !wantLive.current) return false;
+      if (!el.getAttribute("src") || el.error || el.ended) return true;
+      if (waitingSince.current && Date.now() - waitingSince.current >= liveStallMs) return true;
+      return !el.paused && seenLiveProgress.current && Date.now() - lastLiveProgress.current >= liveStallMs;
+    }
+    function recoverIfNeeded(immediate: boolean, includePause = false) {
+      const el = audio.current;
+      if (liveInterrupted() || (includePause && wantLive.current && el?.paused)) reconnectLive.current(immediate);
+    }
+    const onOnline = () => recoverIfNeeded(true, true);
+    const onVisible = () => { if (!document.hidden) recoverIfNeeded(true, true); };
+    const stallWatch = window.setInterval(() => {
+      if (!wantLive.current || reconnectTimer.current !== null) return;
+      if (reconnectDeadline.current && Date.now() >= reconnectDeadline.current) {
+        giveUpLiveRef.current();
+        return;
+      }
+      recoverIfNeeded(false, false);
+    }, 1000);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pageshow", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(stallWatch);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("pageshow", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearReconnectTimer();
+    };
+  }, []);
   function seek(seconds: number) {
     if (!duration || source === "live" || !audio.current?.src) return;
     const value = Math.max(0, Math.min(duration, seconds));
@@ -131,13 +264,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setVolume(value);
   }
   return (
-    <PlayerContext.Provider value={{ source, playing, busy, toggle, close, seek, progress, duration, changeVolume, volume, error }}>
+    <PlayerContext.Provider value={{ source, playing, busy, reconnecting, toggle, close, seek, progress, duration, changeVolume, volume, error }}>
       <audio ref={audio} preload="none"
-        onPlaying={() => {setPlaying(true); setBusy(false); setError("");}}
+        onPlaying={() => {
+          reconnectAttempt.current = 0;
+          reconnectDeadline.current = 0;
+          waitingSince.current = 0;
+          lastLiveProgress.current = Date.now();
+          setReconnecting(false);
+          setPlaying(true);
+          setBusy(false);
+          setError("");
+        }}
         onPause={() => setPlaying(false)}
-        onEnded={() => {setPlaying(false); setBusy(false);}}
+        onWaiting={() => { if (wantLive.current && !waitingSince.current) waitingSince.current = Date.now(); }}
+        onStalled={() => { if (wantLive.current && !waitingSince.current) waitingSince.current = Date.now(); }}
+        onEnded={() => {
+          if (liveConnectionLost()) return;
+          setPlaying(false);
+          setBusy(false);
+        }}
         onError={e => {
           if (!e.currentTarget.getAttribute("src")) return;
+          if (liveConnectionLost()) return;
           setBusy(false);
           setPlaying(false);
           setError("Playback failed. Press play to retry.");
@@ -147,7 +296,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const length = e.currentTarget.duration;
           if (source !== "live" && Number.isFinite(length) && length > 0) setDuration(length);
         }}
-        onTimeUpdate={e => { if (source !== "live") setProgress(e.currentTarget.currentTime); }}
+        onTimeUpdate={e => {
+          if (source === "live") {
+            const time = e.currentTarget.currentTime;
+            if (time !== lastLiveTime.current) {
+              lastLiveTime.current = time;
+              lastLiveProgress.current = Date.now();
+              seenLiveProgress.current = true;
+              waitingSince.current = 0;
+            }
+            return;
+          }
+          setProgress(e.currentTarget.currentTime);
+        }}
       />
       {children}
     </PlayerContext.Provider>
@@ -200,7 +361,7 @@ export function PlayerBar({ livePage }: { livePage: boolean }) {
       <section className="live-player" aria-label="Live radio player">
         <div className="frame">
           <Play item="live" label="Listen live" />
-          {p.error && <p role="alert">{p.error}</p>}
+          {p.error ? <p role="alert">{p.error}</p> : p.reconnecting ? <p role="status">Reconnecting</p> : p.busy && p.source === "live" ? <p role="status">Connecting</p> : null}
           {volume}
           <Image unoptimized width={42} height={42} alt=""
             src={p.playing ? "/soundwave.gif" : "/soundwave.png"} />
@@ -223,7 +384,7 @@ export function PlayerBar({ livePage }: { livePage: boolean }) {
           {rec && <button aria-label="Forward 15 seconds" onClick={() => p.seek(p.progress + 15)}><LuRotateCw /><span>15</span></button>}
         </div>
         {p.error ? <p role="alert">{p.error}</p> : rec ? <Timeline /> :
-          <span className="eyebrow stream-state"><i />{p.busy ? "Connecting" : p.playing ? "Listening live" : "Paused"}</span>}
+          <span className="eyebrow stream-state"><i />{p.reconnecting ? "Reconnecting" : p.busy ? "Connecting" : p.playing ? "Listening live" : "Paused"}</span>}
         {volume}
         <button className="close-player" onClick={p.close} aria-label="Close player"><LuX /></button>
       </div>
