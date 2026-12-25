@@ -5,6 +5,7 @@ import Image from "next/image";
 import { LuPause, LuPlay, LuRotateCcw, LuRotateCw, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { useNowPlayingContext } from "../context/NowPlayingContext";
 import { initializeToken } from "../helpers/token";
+import { trackReplay } from "../helpers/replayProgress";
 import { formatTime } from "../helpers/formatTime";
 import type { Recording } from "../types";
 import Artwork, { cover } from "./Artwork";
@@ -30,6 +31,7 @@ export function usePlayer() {
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audio = useRef<HTMLAudioElement>(null);
   const operation = useRef(0);
+  const finishReplay = useRef<(() => void) | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +42,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   function release() {
     const el = audio.current!;
+    finishReplay.current?.();
+    finishReplay.current = null;
     el.pause();
     el.removeAttribute("src");
     el.load();
@@ -63,7 +67,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       else { el.pause(); setBusy(false); setPlaying(false); }
       return;
     }
-    const resume = same && next !== "live" && el.src && !el.error && !error;
+    const resume = same && next !== "live" && el.src && !el.error && !el.ended && !error;
     if (!resume) release();
     setSource(next);
     setBusy(true);
@@ -76,6 +80,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const path = next.stream.replace(/^\/+/, "");
           el.src = `${process.env.NEXT_PUBLIC_API_URL}/${path}?token=${encodeURIComponent(token)}`;
           setDuration(next.duration);
+          if (typeof window.crypto?.randomUUID === "function") finishReplay.current = trackReplay(el, next.id);
         }
       }
       await el.play();
