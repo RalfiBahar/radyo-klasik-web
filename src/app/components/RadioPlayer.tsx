@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { LuPause, LuPlay, LuRotateCcw, LuRotateCw, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
@@ -7,6 +7,7 @@ import { useNowPlayingContext } from "../context/NowPlayingContext";
 import { initializeToken } from "../helpers/token";
 import { trackReplay } from "../helpers/replayProgress";
 import { formatTime } from "../helpers/formatTime";
+import { applyMediaSession, setMediaSessionHandlers } from "../helpers/mediaSession";
 import type { Recording } from "../types";
 import Artwork, { cover } from "./Artwork";
 
@@ -39,6 +40,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [error, setError] = useState("");
+  const { nowPlaying } = useNowPlayingContext();
+  const sourceRef = useRef(source);
+  const playingRef = useRef(playing);
+  const busyRef = useRef(busy);
+  const toggleRef = useRef<(next: Source) => Promise<void>>(async () => {});
+  sourceRef.current = source;
+  playingRef.current = playing;
+  busyRef.current = busy;
 
   function release() {
     const el = audio.current!;
@@ -91,6 +100,25 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setBusy(false);
     }
   }
+  toggleRef.current = toggle;
+  useEffect(() => {
+    setMediaSessionHandlers({
+      play: () => {
+        const current = sourceRef.current;
+        if (!current || playingRef.current || busyRef.current) return;
+        void toggleRef.current(current);
+      },
+      pause: () => {
+        const current = sourceRef.current;
+        if (!current || !(playingRef.current || busyRef.current)) return;
+        void toggleRef.current(current);
+      },
+    });
+    return () => setMediaSessionHandlers(null);
+  }, []);
+  useEffect(() => {
+    applyMediaSession({ source, playing: playing || busy, nowPlaying });
+  }, [source, playing, busy, nowPlaying]);
   function seek(seconds: number) {
     if (!duration || source === "live" || !audio.current?.src) return;
     const value = Math.max(0, Math.min(duration, seconds));
