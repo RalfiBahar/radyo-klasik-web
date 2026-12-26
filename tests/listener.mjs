@@ -34,6 +34,7 @@ try {
     page.on("pageerror", err => failures.push(err.message));
     let recordings = [newest, older];
     let announcement = "Test announcement";
+    let nowPlaying = { title: "On air test", artist: "Radio" };
     let archiveRequests = 0;
     await page.route("**/*", route => {
       const address = new URL(route.request().url());
@@ -41,7 +42,7 @@ try {
       const replies = {
         "/auth/generate_token": { access_token: "test" },
         "/listener-token": { access_token: "test" },
-        "/playout/nowplaying": { title: "On air test", artist: "Radio" },
+        "/playout/nowplaying": nowPlaying,
         "/recording/announcement": { announcement },
         "/recording/recordings": { recordings },
         "/chat/chats": { chats: [] },
@@ -53,6 +54,7 @@ try {
           "access-control-allow-methods": "GET, POST, OPTIONS",
         } });
       }
+      if (address.pathname === "/broken-cover.png") return route.fulfill({ status: 404 });
       if (address.origin === origin) return route.continue();
       return route.abort();
     });
@@ -76,6 +78,49 @@ try {
     assert.equal(archiveRequests, 0);
     assert.equal(await page.locator(".episode, .latest").count(), 0);
     assert.equal(await button("Announcements").count(), 0);
+    if (width === 390) {
+      // Exercise real MediaMetadata and image decoding without opening a stream.
+      await page.clock.install();
+      await page.reload();
+      await page.getByRole("heading", { name: nowPlaying.title }).waitFor();
+      await page.evaluate(() => {
+        window.playCalls = 0;
+        document.querySelector("audio").play = async function () {
+          window.playCalls++;
+          this.dispatchEvent(new Event("playing"));
+        };
+      });
+      await button("Listen live").click();
+      const checkCover = async (title, size, type) => {
+        await page.waitForFunction(({ title, size }) => {
+          const m = navigator.mediaSession.metadata;
+          return m?.title === title && m.artwork[0]?.sizes === size + "x" + size;
+        }, { title, size });
+        const result = await page.evaluate(async () => {
+          const { src, type } = navigator.mediaSession.metadata.artwork[0];
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          return [img.naturalWidth, img.naturalHeight, type, src.endsWith("/station-cover.png")];
+        });
+        assert.deepEqual(result, [size, size, type, type === "image/png"]);
+      };
+      await checkCover(nowPlaying.title, 1024, "image/png");
+      nowPlaying = { title: "Track with a cover", thumb: "/album.png" };
+      await page.clock.fastForward(31000);
+      await checkCover(nowPlaying.title, 512, "image/jpeg");
+      nowPlaying = { title: "Broken cover", thumb: "/broken-cover.png" };
+      await page.clock.fastForward(31000);
+      await checkCover(nowPlaying.title, 1024, "image/png");
+      await page.evaluate(() => document.querySelector("audio").dispatchEvent(new Event("error")));
+      await page.getByText("Playback failed. Press play to retry.").waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.clock.fastForward(90000);
+      assert.equal(await page.evaluate(() => window.playCalls), 1);
+      await button("Listen live").click();
+      assert.equal(await page.evaluate(() => window.playCalls), 2);
+      nowPlaying = { title: "On air test", artist: "Radio" };
+    }
     await page.goto(origin + "/recordings/latest");
     await page.getByRole("heading", { name: newest.title }).waitFor();
     await page.getByText("1:30:00", { exact: true }).waitFor();
