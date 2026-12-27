@@ -4,12 +4,7 @@ let token: string | null = null;
 let pending: Promise<string> | undefined;
 
 export async function getToken(): Promise<string> {
-  const rehearsal = process.env.NEXT_PUBLIC_REHEARSAL === "true";
-  const response = await fetch(rehearsal ? "/listener-token" : `${process.env.NEXT_PUBLIC_API_URL}/auth/generate_token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: rehearsal ? undefined : JSON.stringify({ shared_secret: process.env.NEXT_PUBLIC_SHARED_SECRET }),
-  });
+  const response = await fetch("/listener-token", { method: "POST", cache: "no-store" });
   if (!response.ok) throw new Error("Listener access unavailable");
   const data = await response.json();
   if (!data.access_token) throw new Error("Listener access unavailable");

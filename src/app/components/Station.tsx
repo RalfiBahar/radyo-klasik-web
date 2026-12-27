@@ -51,6 +51,10 @@ export default function Station({ children, rehearsal }: { children: React.React
   }, [chatOpen]);
   return <div className="station" data-look={look} data-live={isLivePage}>
     {rehearsal && <Preview change={setLook} />}
+    {process.env.NEXT_PUBLIC_PARALLEL === "true" && <div className="preview-band">
+      <strong>TEST SITE</strong>
+      <a href="https://www.radyoklasik.online/" rel="noreferrer">Listen on the current site ↗</a>
+    </div>}
     <header className="mast">
       <div className="frame mast-inner">
         <Link href="/" className="brand" aria-label="Radyo Klasik home">

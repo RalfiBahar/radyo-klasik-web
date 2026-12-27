@@ -14,8 +14,8 @@ jobs:
       NEXT_PUBLIC_API_URL: http://localhost:8787
       NEXT_PUBLIC_STREAM_URL: http://localhost:8787/stream
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -23,4 +23,5 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run build
+      - run: node --test tests/listener-token.mjs
       - run: npm test

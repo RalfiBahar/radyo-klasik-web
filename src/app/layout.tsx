@@ -17,13 +17,15 @@ const campton = localFont({
   display: "swap",
 });
 const rehearsal = process.env.NEXT_PUBLIC_REHEARSAL === "true";
+const parallel = process.env.NEXT_PUBLIC_PARALLEL === "true";
+const testing = rehearsal || parallel;
 export const metadata: Metadata = {
-  metadataBase: new URL(rehearsal ? "http://localhost:8787" : "https://www.radyoklasik.online"),
+  metadataBase: new URL(rehearsal ? "http://localhost:8787" : parallel ? "https://new.radyoklasik.online" : "https://www.radyoklasik.online"),
   title: { default: rehearsal ? "Rehearsal · Radyo Klasik" : "Radyo Klasik", template: "%s · Radyo Klasik" },
   description: "Herkes için klasik müzik! Listen live and explore the Radyo Klasik programme archive.",
   openGraph: { title: "Radyo Klasik", images: ["/radyo-klasik-banner.png"] },
   twitter: { card: "summary_large_image", images: ["/radyo-klasik-banner.png"] },
-  ...(rehearsal && { robots: { index: false, follow: false } }),
+  ...(testing && { robots: { index: false, follow: false } }),
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -34,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Station rehearsal={rehearsal}>{children}</Station>
           </PlayerProvider>
         </NowPlayingProvider>
-        {!rehearsal && <><Analytics /><GoogleAnalytics gaId="G-STXF4TF3YF" /></>}
+        {!testing && <><Analytics /><GoogleAnalytics gaId="G-STXF4TF3YF" /></>}
       </body>
     </html>
   );

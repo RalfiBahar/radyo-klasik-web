@@ -36,8 +36,11 @@ try {
     let announcement = "Test announcement";
     let nowPlaying = { title: "On air test", artist: "Radio" };
     let archiveRequests = 0;
+    const parallel = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feature/self-hosted-streaming";
     await page.route("**/*", route => {
       const address = new URL(route.request().url());
+      if (parallel && address.origin !== origin && address.origin !== "https://api-next.radyoklasik.online" &&
+          address.origin !== "https://stream.radyoklasik.online") failures.push("Unexpected preview origin " + address.origin);
       if (address.pathname === "/recording/recordings") archiveRequests++;
       const replies = {
         "/auth/generate_token": { access_token: "test" },
@@ -70,6 +73,11 @@ try {
         "Horizontal overflow at " + width + " on " + new URL(page.url()).pathname);
     };
     await page.goto(origin);
+    if (parallel) {
+      await page.getByText("TEST SITE", { exact: true }).waitFor();
+      assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+      assert.equal(await page.locator('script[src*="googletagmanager"]').count(), 0);
+    }
     await announcements.getByText(announcement).waitFor();
     await button("Listen live").waitFor();
     await fits();
