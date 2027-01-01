@@ -177,6 +177,21 @@ export function Timeline() {
   </div>;
 }
 
+function StationClock() {
+  const [time, setTime] = useState("");
+  useEffect(() => {
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    });
+    const update = () => setTime(clock.format(new Date()));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <time className="station-clock" title="Istanbul time" aria-label={"Istanbul time " + time}
+    dateTime={time || undefined}>{time}</time>;
+}
+
 export function PlayerBar({ livePage }: { livePage: boolean }) {
   const p = usePlayer();
   const { nowPlaying } = useNowPlayingContext();
@@ -198,10 +213,13 @@ export function PlayerBar({ livePage }: { livePage: boolean }) {
       <section className="live-player" aria-label="Live radio player">
         <div className="frame">
           <Play item="live" label="Listen live" />
+          <StationClock />
+          <div className="live-output">
+            {volume}
+            <Image unoptimized width={42} height={42} alt=""
+              src={p.playing ? "/soundwave.gif" : "/soundwave.png"} />
+          </div>
           {p.error && <p role="alert">{p.error}</p>}
-          {volume}
-          <Image unoptimized width={42} height={42} alt=""
-            src={p.playing ? "/soundwave.gif" : "/soundwave.png"} />
         </div>
       </section>
     );

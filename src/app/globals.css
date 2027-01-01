@@ -98,7 +98,7 @@ nav svg { color: var(--accent); width: 22px; height: 22px; }
   display: inline-block; padding: 6px 14px; border: 1.5px solid;
   font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em;
 }
-.live-info h1 { margin: 18px 0 10px; font-family: inherit; font-weight: 600; font-size: clamp(36px, 4vw, 56px); line-height: 1.1; letter-spacing: -.04em; }
+.live-info h1 { margin: 18px 0 10px; font-family: inherit; font-weight: 600; font-size: clamp(34px, 4vw - 2px, 54px); line-height: 1.1; letter-spacing: -.04em; }
 .live-info .play { margin-top: 18px; }
 .live-art { grid-column: 2; grid-row: 1 / 3; align-self: center; position: relative; width: clamp(220px, min(28vw, 38svh), 320px); aspect-ratio: 1; }
 .live-art > img { object-fit: cover; border-radius: 10px; }
@@ -117,11 +117,12 @@ nav svg { color: var(--accent); width: 22px; height: 22px; }
 .live-announcement p { font-size: 15px; margin-top: 7px; white-space: pre-wrap; }
 .live-player, [data-live=true] .player-bar { position: sticky; bottom: 0; }
 .live-player { background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
-.live-player .frame { display: flex; align-items: center; gap: 32px; min-height: 108px; }
-.live-player .play { background: transparent; color: inherit; padding: 0; font-size: 18px; gap: 16px; }
+.live-player .frame { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 16px; min-height: 108px; }
+.live-player .play { justify-self: start; background: transparent; color: inherit; padding: 0; font-size: 18px; gap: 16px; }
 .live-player .play svg { width: 66px; height: 66px; padding: 18px; border: 2px solid; border-radius: 50%; }
-.live-player .volume { margin-left: auto; }
-.live-player [role=alert] { font-size: 14px; }
+.live-output { display: flex; align-items: center; justify-self: end; gap: 24px; }
+.station-clock { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 600; letter-spacing: .04em; }
+.live-player [role=alert] { grid-column: 1 / -1; padding-bottom: 8px; text-align: center; font-size: 14px; }
 
 /* Archive and About */
 .hero {
@@ -352,11 +353,12 @@ dialog .section-line { margin-bottom: 12px; }
   .broadcast { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding-block: 20px; }
   .live-art { grid-column: 1; grid-row: 1; width: min(49vw, 25svh, 220px); margin-bottom: 22px; }
   .on-air { padding: 4px 10px; font-size: 11px; }
-  .live-info h1 { margin: 12px 0 6px; font-size: clamp(30px, 8vw, 40px); }
+  .live-info h1 { margin: 12px 0 6px; font-size: clamp(28px, 8vw - 2px, 38px); }
   .live-announcement { margin-top: 22px; padding-top: 14px; width: min(95%, 360px); }
   .live-announcement p { font-size: 14px; }
-  .live-player .frame { width: 88%; gap: 0 12px; min-height: 80px; flex-wrap: wrap; padding-block: 12px; }
-  .live-player .play { font-size: 16px; gap: 12px; }
+  .live-player .frame { width: 88%; gap: 0 12px; min-height: 80px; padding-block: 12px; }
+  .station-clock { font-size: 16px; }
+  .live-player .play { font-size: 15px; gap: 8px; }
   .live-player .play svg { width: 54px; height: 54px; padding: 14px; }
   .live-player img { margin-left: auto; width: 34px; height: auto; }
   .live-player [role=alert] { order: 1; width: 100%; margin-top: 8px; }
@@ -383,6 +385,10 @@ dialog .section-line { margin-bottom: 12px; }
   .episode button.round { width: 38px; }
   .episode .round.play { height: 38px; }
   .timeline { font-size: 12px; gap: 8px; }
+}
+@media (max-width: 450px) {
+  /* The play button has its own accessible label. Keep the clock centered. */
+  .live-player .play { font-size: 0; gap: 0; }
 }
 @media (max-width: 380px) {
   .frame { width: calc(100% - 26px); }

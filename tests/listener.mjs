@@ -80,6 +80,12 @@ try {
     }
     await announcements.getByText(announcement).waitFor();
     await button("Listen live").waitFor();
+    const clock = page.locator(".station-clock");
+    await page.waitForFunction(() => document.querySelector(".station-clock")?.textContent.length === 8);
+    const pos = await clock.boundingBox();
+    assert(Math.abs(pos.x + pos.width / 2 - width / 2) < 2, "Clock off centre at " + width);
+    assert(await clock.evaluate(el => el.previousElementSibling.getBoundingClientRect().right <= el.getBoundingClientRect().left &&
+      el.nextElementSibling.getBoundingClientRect().left >= el.getBoundingClientRect().right));
     await fits();
     assert(await announcements.evaluate(section => section.getBoundingClientRect().bottom <=
       document.querySelector(".live-player").getBoundingClientRect().top), "Announcement obscured at " + width);
@@ -98,6 +104,9 @@ try {
           this.dispatchEvent(new Event("playing"));
         };
       });
+      const before = await clock.innerText();
+      await page.clock.fastForward(2000);
+      assert.notEqual(await clock.innerText(), before);
       await button("Listen live").click();
       const checkCover = async (title, size, type) => {
         await page.waitForFunction(({ title, size }) => {
@@ -169,6 +178,19 @@ try {
     await page.getByText("No recordings yet").waitFor();
     await page.goto(origin + "/recordings/deleted");
     await page.getByText("Recording unavailable").waitFor();
+    nowPlaying = {
+      title: "Symphony No. 9 in E minor, Op. 95, III. Molto vivace",
+      artist: "Antonín Dvořák", album: "From the New World",
+    };
+    announcement = "Join us on Sunday for a live programme of music from Prague, Vienna and Budapest. " +
+      "Listen from 15:00 Istanbul time or catch up in the archive after the show.";
+    await page.goto(origin);
+    await page.getByRole("heading", { name: nowPlaying.title }).waitFor();
+    await announcements.getByText(announcement).waitFor();
+    await fits();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForFunction(() => document.querySelector(".live-announcement").getBoundingClientRect().bottom <=
+      document.querySelector(".live-player").getBoundingClientRect().top + 1);
     assert.deepEqual(failures, []);
     await page.close();
     console.log("Listener passed at " + width + "px");
