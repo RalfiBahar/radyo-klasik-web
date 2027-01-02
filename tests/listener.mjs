@@ -41,7 +41,10 @@ try {
       const address = new URL(route.request().url());
       if (parallel && address.origin !== origin && address.origin !== "https://api-next.radyoklasik.online" &&
           address.origin !== "https://stream.radyoklasik.online") failures.push("Unexpected preview origin " + address.origin);
-      if (address.pathname === "/recording/recordings") archiveRequests++;
+      if (address.pathname === "/recording/recordings") {
+        archiveRequests++;
+        if (address.searchParams.get("limit") !== "8") failures.push("Expected an eight-show archive request");
+      }
       if (address.pathname === "/playout/nowplaying" && address.searchParams.get("view") !== "listener")
         failures.push("Expected the web listener metadata view");
       const replies = {
@@ -184,6 +187,33 @@ try {
     await page.locator(".about").waitFor();
     await noAnnouncements();
     await fits();
+    // Return extra rows to check the cap even if a cached endpoint ignores limit.
+    recordings = Array.from({ length: 9 }, (_, i) => ({
+      ...newest, id: "show-" + i, title: "Programme " + i,
+      date: new Date(Date.UTC(2026, 4, 15 - i)).toISOString(), duration: 3600 + i,
+    }));
+    await page.evaluate(() => localStorage.setItem("klasik.saved", JSON.stringify(["show-7", "show-8"])));
+    await page.goto(origin + "/recordings");
+    await page.locator(".feature h2").waitFor();
+    assert.equal(await page.locator(".feature h2").innerText(), "Programme 0");
+    assert.equal(await rows.count(), 7);
+    await fits();
+    await button("Saved").click();
+    assert.equal(await rows.count(), 1);
+    assert.equal(await rows.first().locator("strong").innerText(), "Programme 7");
+    await button("Saved").click();
+    for (const sort of ["old", "long"]) {
+      await page.getByLabel("Sort recordings").selectOption(sort);
+      assert.equal(await rows.count(), 8);
+      assert.equal(await rows.first().locator("strong").innerText(), "Programme 7");
+    }
+    await input.fill("Programme 8");
+    await page.getByText("No matches").waitFor();
+    await page.goto(origin + "/recordings/show-7");
+    await page.getByRole("heading", { name: "Programme 7" }).waitFor();
+    recordings.unshift(newest);
+    await page.reload();
+    await page.getByText("Recording unavailable").waitFor();
     recordings = [];
     await page.goto(origin + "/recordings");
     await page.getByText("No recordings yet").waitFor();

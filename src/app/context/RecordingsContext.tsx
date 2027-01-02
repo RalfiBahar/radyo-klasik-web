@@ -13,6 +13,7 @@ type Archive = {
 };
 const RecordingsContext = createContext<Archive | null>(null);
 const savedKey = "klasik.saved";
+const archiveLimit = 8;
 
 export function RecordingsProvider({ children }: { children: React.ReactNode }) {
   const [recordings, setRecordings] = useState<Recording[]>([]);
@@ -26,11 +27,12 @@ export function RecordingsProvider({ children }: { children: React.ReactNode }) 
     inFlight.current = true;
     setLoadFailed(false);
     try {
-      const response = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/recording/recordings`, {}, 1);
+      const response = await fetchWithAuth(`${process.env.NEXT_PUBLIC_API_URL}/recording/recordings?limit=${archiveLimit}`, {}, 1);
       if (!response.ok) throw new Error("Archive unavailable");
       const data = await response.json();
       if (!Array.isArray(data.recordings)) throw new Error("Invalid archive");
-      setRecordings(data.recordings);
+      // The API orders by recording date, newest first. Count the featured show too.
+      setRecordings(data.recordings.slice(0, archiveLimit));
     } catch {
       setLoadFailed(true);
     } finally {
