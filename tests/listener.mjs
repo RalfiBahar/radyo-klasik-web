@@ -42,6 +42,8 @@ try {
       if (parallel && address.origin !== origin && address.origin !== "https://api-next.radyoklasik.online" &&
           address.origin !== "https://stream.radyoklasik.online") failures.push("Unexpected preview origin " + address.origin);
       if (address.pathname === "/recording/recordings") archiveRequests++;
+      if (address.pathname === "/playout/nowplaying" && address.searchParams.get("view") !== "listener")
+        failures.push("Expected the web listener metadata view");
       const replies = {
         "/auth/generate_token": { access_token: "test" },
         "/listener-token": { access_token: "test" },
@@ -126,8 +128,17 @@ try {
       nowPlaying = { title: "Track with a cover", thumb: "/album.png" };
       await page.clock.fastForward(31000);
       await checkCover(nowPlaying.title, 512, "image/jpeg");
+      // The listener API clears the public fields during an announcement or silence.
+      nowPlaying = { title: null, artist: null, album: null, thumb: null };
+      await page.clock.fastForward(5100);
+      await page.getByRole("heading", { name: "Radyo Klasik", exact: true }).waitFor();
+      assert.equal(await page.locator(".presenter").innerText(), "Classical music for everyone");
+      assert.equal(await page.locator(".live-info .album").count(), 0);
+      await page.locator(".live-record").waitFor();
+      await checkCover("Radyo Klasik", 1024, "image/png");
+      assert.equal(await page.evaluate(() => navigator.mediaSession.metadata.artist), "Live radio");
       nowPlaying = { title: "Broken cover", thumb: "/broken-cover.png" };
-      await page.clock.fastForward(31000);
+      await page.clock.fastForward(5100);
       await checkCover(nowPlaying.title, 1024, "image/png");
       await page.evaluate(() => document.querySelector("audio").dispatchEvent(new Event("error")));
       await page.getByText("Playback failed. Press play to retry.").waitFor();
